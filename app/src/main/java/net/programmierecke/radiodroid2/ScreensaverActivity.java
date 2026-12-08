@@ -10,7 +10,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -52,14 +51,11 @@ public class ScreensaverActivity extends AppCompatActivity {
     private static final int DEFAULT_DELAY_SECONDS = 60;
     /** Close this long after playback stops, so the TV can go to its own screensaver or sleep. */
     private static final long CLOSE_WHEN_SILENT_MS = 15_000;
-    /** The text swaps corners this often so nothing sits still on the panel. */
-    private static final long MOVE_INFO_MS = 90_000;
     /** How long the "left/right change the pattern" hint stays up. */
     private static final long HINT_MS = 8_000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable closeWhenSilent = this::finish;
-    private final Runnable moveInfo = this::moveInfo;
     private final Runnable hideHint = this::hideHint;
 
     private VisualizerView visualizer;
@@ -67,13 +63,10 @@ public class ScreensaverActivity extends AppCompatActivity {
     @Nullable
     private MilkDropVisualizer milkDrop;
     private View hint;
-    private View info;
-    private View clock;
     private ImageView stationIcon;
     private TextView stationName;
     private TextView trackName;
 
-    private boolean infoOnLeft = true;
     private boolean sawKeyDown = false;
     private String shownIconUrl = null;
 
@@ -109,8 +102,6 @@ public class ScreensaverActivity extends AppCompatActivity {
         setContentView(R.layout.activity_screensaver);
 
         visualizer = findViewById(R.id.screensaver_visualizer);
-        info = findViewById(R.id.screensaver_info);
-        clock = findViewById(R.id.screensaver_clock);
         stationIcon = findViewById(R.id.screensaver_station_icon);
         stationName = findViewById(R.id.screensaver_station_name);
         trackName = findViewById(R.id.screensaver_track_name);
@@ -198,14 +189,12 @@ public class ScreensaverActivity extends AppCompatActivity {
         }
         updateNowPlaying();
         watchPlayback();
-        handler.postDelayed(moveInfo, MOVE_INFO_MS);
     }
 
     @Override
     protected void onStop() {
         LocalBroadcastManager.getInstance(this).unregisterReceiver(receiver);
         handler.removeCallbacks(closeWhenSilent);
-        handler.removeCallbacks(moveInfo);
         if (milkDrop != null) {
             milkDrop.pause();
         } else {
@@ -256,25 +245,6 @@ public class ScreensaverActivity extends AppCompatActivity {
             shownIconUrl = iconUrl;
             PlayerServiceUtil.getStationIcon(stationIcon, iconUrl);
         }
-    }
-
-    /** Fade the text out, swap the station block and the clock between corners, fade back in. */
-    private void moveInfo() {
-        info.animate().alpha(0f).setDuration(600).start();
-        clock.animate().alpha(0f).setDuration(600).withEndAction(() -> {
-            infoOnLeft = !infoOnLeft;
-            setHorizontalGravity(info, infoOnLeft ? Gravity.START : Gravity.END);
-            setHorizontalGravity(clock, infoOnLeft ? Gravity.END : Gravity.START);
-            info.animate().alpha(1f).setDuration(600).start();
-            clock.animate().alpha(1f).setDuration(600).start();
-        }).start();
-        handler.postDelayed(moveInfo, MOVE_INFO_MS);
-    }
-
-    private static void setHorizontalGravity(View view, int horizontal) {
-        final FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
-        params.gravity = Gravity.TOP | horizontal;
-        view.setLayoutParams(params);
     }
 
     @Override
