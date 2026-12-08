@@ -17,7 +17,12 @@ import androidx.annotation.Nullable;
 import androidx.preference.PreferenceManager;
 
 import androidx.media3.common.C;
+import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.audio.TeeAudioProcessor;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.LoadControl;
 import androidx.media3.common.MediaItem;
@@ -39,6 +44,7 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.common.util.UnstableApi;
 
+import net.programmierecke.radiodroid2.visualizer.AudioTap;
 import net.programmierecke.radiodroid2.BuildConfig;
 import net.programmierecke.radiodroid2.R;
 import net.programmierecke.radiodroid2.Utils;
@@ -135,7 +141,19 @@ public class ExoPlayerWrapper implements PlayerWrapper, IcyDataSource.IcyDataSou
         }
 
         if (player == null) {
-            ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(context);
+            // Screensaver visualiser: hand a copy of the decoded audio to AudioTap. The tap
+            // drops the data straight away unless a visualiser is on screen.
+            DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(context) {
+                @Override
+                protected AudioSink buildAudioSink(@NonNull Context context, boolean enableFloatOutput, boolean enableAudioTrackPlaybackParams) {
+                    return new DefaultAudioSink.Builder(context)
+                            .setEnableFloatOutput(enableFloatOutput)
+                            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                            .setAudioProcessors(new AudioProcessor[]{new TeeAudioProcessor(AudioTap.getInstance())})
+                            .build();
+                }
+            };
+            ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(context, renderersFactory);
             if (rewindEnabled) {
                 // Ask ExoPlayer to retain already-played audio so backward seeks are accepted,
                 // retained from the last keyframe so they land on a decodable position. The

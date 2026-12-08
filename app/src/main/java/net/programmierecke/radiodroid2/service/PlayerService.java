@@ -63,6 +63,7 @@ import net.programmierecke.radiodroid2.HistoryManager;
 import net.programmierecke.radiodroid2.IPlayerService;
 import net.programmierecke.radiodroid2.R;
 import net.programmierecke.radiodroid2.RadioDroidApp;
+import net.programmierecke.radiodroid2.StationSaveManager;
 import net.programmierecke.radiodroid2.Utils;
 import net.programmierecke.radiodroid2.history.TrackHistoryEntry;
 import net.programmierecke.radiodroid2.history.TrackHistoryRepository;
@@ -690,13 +691,24 @@ public class PlayerService extends JobIntentService implements RadioPlayer.Playe
         radioPlayer.pause();
     }
 
+    /**
+     * The list that next/previous step through. A station that was not started from a list
+     * (a search result, a link) has no queue of its own, so fall back to the favourites.
+     */
+    private StationSaveManager queueOf(DataRadioStation station) {
+        if (station.queue != null) {
+            return station.queue;
+        }
+        return ((RadioDroidApp) getApplication()).getFavouriteManager();
+    }
+
     public void next() {
         if (currentStation == null) {
             return;
         }
 
         setMediaPlaybackState(PlaybackStateCompat.STATE_SKIPPING_TO_NEXT);
-        DataRadioStation station = currentStation.queue.getNextById(currentStation.StationUuid);
+        DataRadioStation station = queueOf(currentStation).getNextById(currentStation.StationUuid);
 
         if (station != null) {
             if (radioPlayer.isPlaying()) {
@@ -714,7 +726,7 @@ public class PlayerService extends JobIntentService implements RadioPlayer.Playe
             return;
         }
 
-        DataRadioStation station = currentStation.queue.getPreviousById(currentStation.StationUuid);
+        DataRadioStation station = queueOf(currentStation).getPreviousById(currentStation.StationUuid);
         if (station != null) {
             if (radioPlayer.isPlaying()) {
                 playWithoutWarnings(station);

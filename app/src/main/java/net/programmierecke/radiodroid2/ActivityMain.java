@@ -10,6 +10,8 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
@@ -544,6 +546,8 @@ public class ActivityMain extends AppCompatActivity implements SearchView.OnQuer
 
         LocalBroadcastManager.getInstance(this).unregisterReceiver(broadcastReceiver);
 
+        screensaverHandler.removeCallbacks(screensaverRunnable);
+
         super.onPause();
 
         if (PlayerServiceUtil.getPlayerState() == PlayState.Idle) {
@@ -610,6 +614,7 @@ public class ActivityMain extends AppCompatActivity implements SearchView.OnQuer
         }
 
         setupBroadcastReceiver();
+        rescheduleScreensaver();
 
         PlayerServiceUtil.startService(getApplicationContext());
         CastHandler castHandler = ((RadioDroidApp) getApplication()).getCastHandler();
@@ -1106,15 +1111,46 @@ public class ActivityMain extends AppCompatActivity implements SearchView.OnQuer
         meteredConnectionAlertDialog.show();
     }
 
+    // Screensaver: counts down from the last key press or touch while something is playing.
+    private final Handler screensaverHandler = new Handler(Looper.getMainLooper());
+    private final Runnable screensaverRunnable = this::startScreensaverIfIdle;
+
+    private void rescheduleScreensaver() {
+        screensaverHandler.removeCallbacks(screensaverRunnable);
+        if (ScreensaverActivity.isEnabled(this) && PlayerServiceUtil.isPlaying()) {
+            screensaverHandler.postDelayed(screensaverRunnable, ScreensaverActivity.getDelayMs(this));
+        }
+    }
+
+    private void startScreensaverIfIdle() {
+        if (isFinishing() || !ScreensaverActivity.isEnabled(this) || !PlayerServiceUtil.isPlaying()) {
+            return;
+        }
+        startActivity(new Intent(this, ScreensaverActivity.class));
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+    }
+
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        rescheduleScreensaver();
+    }
+
     private void setupBroadcastReceiver() {
         IntentFilter filter = new IntentFilter();
         filter.addAction(ACTION_HIDE_LOADING);
         filter.addAction(ACTION_SHOW_LOADING);
         filter.addAction(PlayerService.PLAYER_SERVICE_STATE_CHANGE);
+        filter.addAction(PlayerService.PLAYER_SERVICE_BOUND);
         filter.addAction(PlayerService.PLAYER_SERVICE_METERED_CONNECTION);
         broadcastReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
+                if (PlayerService.PLAYER_SERVICE_STATE_CHANGE.equals(intent.getAction())
+                        || PlayerService.PLAYER_SERVICE_BOUND.equals(intent.getAction())) {
+                    // Playback started or stopped: (re)start or cancel the screensaver countdown.
+                    rescheduleScreensaver();
+                }
                 if (intent.getAction().equals(ACTION_HIDE_LOADING)) {
                     hideLoadingIcon();
                 } else if (intent.getAction().equals(ACTION_SHOW_LOADING)) {

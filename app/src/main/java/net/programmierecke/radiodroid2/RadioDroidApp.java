@@ -100,6 +100,15 @@ public class RadioDroidApp extends Application {
         recordingsManager = new RecordingsManager(this);
         alarmManager = new RadioAlarmManager(this);
 
+        // The screensaver defaults to on for TVs and off elsewhere. Store the default once so
+        // the settings screen shows the value that is actually in effect.
+        SharedPreferences screensaverPrefs = PreferenceManager.getDefaultSharedPreferences(this);
+        if (!screensaverPrefs.contains(ScreensaverActivity.PREF_ENABLED)) {
+            screensaverPrefs.edit()
+                    .putBoolean(ScreensaverActivity.PREF_ENABLED, Utils.isRunningOnTV(this))
+                    .apply();
+        }
+
         UiModeManager uiModeManager = (UiModeManager) getSystemService(UI_MODE_SERVICE);
         if (uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) {
             tvChannelManager = new TvChannelManager(this);

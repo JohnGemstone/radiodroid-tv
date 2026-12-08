@@ -51,6 +51,31 @@ def buildDate = { ->
 
 def appVersionName = "0.86.905-morckx"
 
+// MilkDrop screensaver look: the projectM engine, prebuilt by the ProjectM-Android project
+// (LGPL 2.1, presets CC0). The 42 MB library is not kept in git; it is fetched once from that
+// project's GitHub release and checked against the hash below before every build.
+def projectmCoreVersion = "2.3.57"
+def projectmCoreSha256 = "b18f9d0bc4b108d424d05cb8d7923c3ca4134faad86faf64da5d5ed95ed4c337"
+def projectmCoreFile = file("libs/projectM-TV-core-${projectmCoreVersion}.aar")
+
+def fetchProjectmCore = tasks.register('fetchProjectmCore', Download) {
+    group 'Build Setup'
+    description 'Downloads the projectM (MilkDrop) engine used by the screensaver'
+    src "https://github.com/johnneerdael/ProjectM-Android/releases/download/v${projectmCoreVersion}/projectM-TV-core-${projectmCoreVersion}.aar"
+    dest projectmCoreFile
+    overwrite false
+    tempAndMove true
+}
+
+def verifyProjectmCore = tasks.register('verifyProjectmCore', Verify) {
+    group 'Build Setup'
+    description 'Checks the projectM engine against its pinned SHA-256'
+    dependsOn fetchProjectmCore
+    src projectmCoreFile
+    algorithm 'SHA-256'
+    checksum projectmCoreSha256
+}
+
 android {
     flavorDimensions "one"
     compileSdk 37
@@ -68,7 +93,8 @@ android {
     }
 
     defaultConfig {
-        applicationId "net.programmierecke.radiodroid2"
+        // Fork identity: a separate id so this build installs alongside the original RadioDroid.
+        applicationId "net.programmierecke.radiodroid2.tv"
         minSdk 23
         targetSdk 37
 
@@ -147,6 +173,13 @@ android {
         abortOnError true
         disable 'UnsafeOptInUsageError'
     }
+    packaging {
+        jniLibs {
+            // The projectM engine's crash reporter runs a helper from the native library
+            // folder, so native libraries must be extracted at install time.
+            useLegacyPackaging = true
+        }
+    }
     namespace 'net.programmierecke.radiodroid2'
 
     testOptions {
@@ -222,6 +255,8 @@ dependencies {
     implementation 'me.xdrop:fuzzywuzzy:1.4.0'
     implementation 'com.github.zawadz88:MaterialPopupMenu:3.4.0'
     implementation 'com.github.ByteHamster:SearchPreference:v2.3.0'
+
+    implementation files(projectmCoreFile) { builtBy verifyProjectmCore }
 
     implementation 'androidx.room:room-runtime:2.7.2'
     androidTestImplementation("androidx.test.espresso:espresso-contrib:3.6.1") {

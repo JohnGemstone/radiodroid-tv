@@ -38,6 +38,36 @@
         <item>@string/startup_show_last_view</item>
     </string-array>
 
+    <string-array name="screensaver_delay_entries">
+        <item>@string/screensaver_delay_15s</item>
+        <item>@string/screensaver_delay_30s</item>
+        <item>@string/screensaver_delay_1m</item>
+        <item>@string/screensaver_delay_2m</item>
+        <item>@string/screensaver_delay_5m</item>
+        <item>@string/screensaver_delay_10m</item>
+    </string-array>
+    <string-array name="screensaver_delay_values" translatable="false">
+        <item>15</item>
+        <item>30</item>
+        <item>60</item>
+        <item>120</item>
+        <item>300</item>
+        <item>600</item>
+    </string-array>
+    <string-array name="screensaver_style_entries">
+        <item>@string/screensaver_style_cycle</item>
+        <item>@string/screensaver_style_bars</item>
+        <item>@string/screensaver_style_radial</item>
+        <item>@string/screensaver_style_wave</item>
+        <item>@string/screensaver_style_milkdrop</item>
+    </string-array>
+    <string-array name="screensaver_style_values" translatable="false">
+        <item>cycle</item>
+        <item>bars</item>
+        <item>radial</item>
+        <item>wave</item>
+        <item>milkdrop</item>
+    </string-array>
     <string-array name="theme_entries">
         <item>@string/theme_light</item>
         <item>@string/theme_dark</item>

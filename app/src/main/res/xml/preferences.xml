@@ -185,6 +185,45 @@
             android:title="@string/settings_equalizer" />
     </PreferenceScreen>
 
+    <PreferenceScreen android:title="@string/settings_screensaver"
+        search:ignore="true"
+        android:key="pref_category_screensaver">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="screensaver_enabled"
+            android:summary="@string/settings_screensaver_enabled_desc"
+            android:title="@string/settings_screensaver_enabled" />
+
+        <androidx.preference.ListPreference
+            android:defaultValue="60"
+            android:dependency="screensaver_enabled"
+            android:entries="@array/screensaver_delay_entries"
+            android:entryValues="@array/screensaver_delay_values"
+            android:key="screensaver_delay"
+            android:title="@string/settings_screensaver_delay"
+            search:summary=""
+            android:summary="%s" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="screensaver_enabled"
+            android:key="screensaver_keep_screen_on"
+            android:summaryOff="@string/settings_screensaver_keep_screen_on_desc_off"
+            android:summaryOn="@string/settings_screensaver_keep_screen_on_desc_on"
+            android:title="@string/settings_screensaver_keep_screen_on" />
+
+        <androidx.preference.ListPreference
+            android:defaultValue="cycle"
+            android:dependency="screensaver_enabled"
+            android:entries="@array/screensaver_style_entries"
+            android:entryValues="@array/screensaver_style_values"
+            android:key="screensaver_style"
+            android:title="@string/settings_screensaver_style"
+            search:summary=""
+            android:summary="%s" />
+    </PreferenceScreen>
+
     <PreferenceScreen android:title="@string/settings_alarm"
         search:ignore="true"
         android:key="pref_category_alarm">
