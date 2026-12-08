@@ -68,6 +68,18 @@
         <item>wave</item>
         <item>milkdrop</item>
     </string-array>
+    <string-array name="screensaver_milkdrop_mood_entries">
+        <item>@string/screensaver_mood_all</item>
+        <item>@string/screensaver_mood_chill</item>
+        <item>@string/screensaver_mood_normal</item>
+        <item>@string/screensaver_mood_intense</item>
+    </string-array>
+    <string-array name="screensaver_milkdrop_mood_values" translatable="false">
+        <item>all</item>
+        <item>chill</item>
+        <item>normal</item>
+        <item>intense</item>
+    </string-array>
     <string-array name="theme_entries">
         <item>@string/theme_light</item>
         <item>@string/theme_dark</item>

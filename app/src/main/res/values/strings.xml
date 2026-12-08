@@ -171,7 +171,12 @@
     <string name="screensaver_style_radial">Ring</string>
     <string name="screensaver_style_wave">Waveform</string>
     <string name="screensaver_style_milkdrop">MilkDrop presets</string>
-    <string name="screensaver_milkdrop_hint">◀ ▶  change the pattern</string>
+    <string name="settings_screensaver_milkdrop_mood">MilkDrop mood</string>
+    <string name="screensaver_milkdrop_hint">◀ ▶  press to change the pattern  ·  hold to change the mood</string>
+    <string name="screensaver_mood_all">All presets</string>
+    <string name="screensaver_mood_chill">Chill</string>
+    <string name="screensaver_mood_normal">Normal</string>
+    <string name="screensaver_mood_intense">Intense</string>
     <string name="settings_auto_play_on_startup">Auto-play</string>
     <string name="settings_auto_play_on_startup_on">Play last station on startup</string>
     <string name="settings_auto_play_on_startup_off">Do not play last station on startup</string>

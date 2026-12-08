@@ -80,15 +80,16 @@
         android:textSize="36sp" />
 
     <TextView
-        android:id="@+id/screensaver_hint"
+        android:id="@+id/screensaver_mood_strip"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="36dp"
         android:shadowColor="#CC000000"
         android:shadowRadius="8"
-        android:text="@string/screensaver_milkdrop_hint"
-        android:textColor="#CCFFFFFF"
-        android:textSize="16sp"
+        android:gravity="center_horizontal"
+        android:lineSpacingExtra="6dp"
+        android:textColor="#80FFFFFF"
+        android:textSize="18sp"
         android:visibility="gone" />
 </FrameLayout>

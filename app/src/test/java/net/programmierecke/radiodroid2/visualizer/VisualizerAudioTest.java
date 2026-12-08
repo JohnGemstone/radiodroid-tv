@@ -179,4 +179,28 @@ class VisualizerAudioTest {
         assertEquals(4, MilkDropVisualizer.frameDivisor(120f, 30));
         assertEquals(1, MilkDropVisualizer.frameDivisor(30f, 30));
     }
+
+    @Test
+    void moodsStepRoundInACircleAndUnknownOnesMeanAllPresets() {
+        String mood = MilkDropMoods.ALL;
+        final String[] forward = {MilkDropMoods.CHILL, MilkDropMoods.NORMAL,
+                MilkDropMoods.INTENSE, MilkDropMoods.ALL};
+        for (String expected : forward) {
+            mood = MilkDropMoods.next(mood);
+            assertEquals(expected, mood);
+        }
+        final String[] backward = {MilkDropMoods.INTENSE, MilkDropMoods.NORMAL,
+                MilkDropMoods.CHILL, MilkDropMoods.ALL};
+        for (String expected : backward) {
+            mood = MilkDropMoods.previous(mood);
+            assertEquals(expected, mood);
+        }
+
+        assertEquals(4, MilkDropMoods.count());
+        assertEquals(1, MilkDropMoods.indexOf(MilkDropMoods.CHILL));
+        assertEquals(MilkDropMoods.CHILL, MilkDropMoods.valid("chill"));
+        assertEquals(MilkDropMoods.ALL, MilkDropMoods.valid("jazz"));
+        assertEquals(MilkDropMoods.ALL, MilkDropMoods.valid(null));
+        assertEquals(MilkDropMoods.CHILL, MilkDropMoods.next("jazz"));
+    }
 }

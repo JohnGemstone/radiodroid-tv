@@ -8,7 +8,12 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -30,6 +35,7 @@ import net.programmierecke.radiodroid2.service.PlayerService;
 import net.programmierecke.radiodroid2.service.PlayerServiceUtil;
 import net.programmierecke.radiodroid2.station.DataRadioStation;
 import net.programmierecke.radiodroid2.station.live.StreamLiveInfo;
+import net.programmierecke.radiodroid2.visualizer.MilkDropMoods;
 import net.programmierecke.radiodroid2.visualizer.MilkDropVisualizer;
 import net.programmierecke.radiodroid2.visualizer.VisualizerView;
 
@@ -44,6 +50,7 @@ public class ScreensaverActivity extends AppCompatActivity {
     public static final String PREF_DELAY = "screensaver_delay";
     public static final String PREF_KEEP_SCREEN_ON = "screensaver_keep_screen_on";
     public static final String PREF_STYLE = "screensaver_style";
+    public static final String PREF_MILKDROP_MOOD = "screensaver_milkdrop_mood";
 
     private static final String TAG = "ScreensaverActivity";
     private static final String STYLE_MILKDROP = "milkdrop";
@@ -51,18 +58,31 @@ public class ScreensaverActivity extends AppCompatActivity {
     private static final int DEFAULT_DELAY_SECONDS = 60;
     /** Close this long after playback stops, so the TV can go to its own screensaver or sleep. */
     private static final long CLOSE_WHEN_SILENT_MS = 15_000;
-    /** How long the "left/right change the pattern" hint stays up. */
-    private static final long HINT_MS = 8_000;
+    /** How long the mood strip stays up when the screensaver opens, and after a key press. */
+    private static final long MOOD_STRIP_OPENING_MS = 8_000;
+    private static final long MOOD_STRIP_MS = 4_000;
+    private static final int MOOD_STRIP_DIM = 0x80FFFFFF;
+    private static final int MOOD_STRIP_CURRENT = 0xFFFFFFFF;
+    /**
+     * Holding left or right changes the mood: once when the key starts repeating (about half a
+     * second in) and then again every this long while it stays down.
+     */
+    private static final long MOOD_REPEAT_MS = 1_200;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable closeWhenSilent = this::finish;
-    private final Runnable hideHint = this::hideHint;
+    private final Runnable hideMoodStrip = this::hideMoodStrip;
 
     private VisualizerView visualizer;
     /** The MilkDrop look, when that is the chosen one and this device can run it. */
     @Nullable
     private MilkDropVisualizer milkDrop;
-    private View hint;
+    private String milkDropMood = MilkDropMoods.ALL;
+    private TextView moodStrip;
+    /** The left/right key that went down here and has not come up yet. */
+    private int heldKey = KeyEvent.KEYCODE_UNKNOWN;
+    private boolean heldKeyChangedMood = false;
+    private long heldKeyMoodChangeTime = 0;
     private ImageView stationIcon;
     private TextView stationName;
     private TextView trackName;
@@ -113,11 +133,13 @@ public class ScreensaverActivity extends AppCompatActivity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
 
-        hint = findViewById(R.id.screensaver_hint);
+        moodStrip = findViewById(R.id.screensaver_mood_strip);
 
         final String style = prefs.getString(PREF_STYLE, "cycle");
         if (STYLE_MILKDROP.equals(style)) {
-            milkDrop = createMilkDrop();
+            milkDropMood = MilkDropMoods.valid(
+                    prefs.getString(PREF_MILKDROP_MOOD, MilkDropMoods.ALL));
+            milkDrop = createMilkDrop(milkDropMood);
         }
         if (milkDrop != null) {
             // The engine draws into its own surface, underneath the text.
@@ -126,8 +148,7 @@ public class ScreensaverActivity extends AppCompatActivity {
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             visualizer.setVisibility(View.GONE);
             if (savedInstanceState == null) {
-                hint.setVisibility(View.VISIBLE);
-                handler.postDelayed(hideHint, HINT_MS);
+                showMoodStrip(MOOD_STRIP_OPENING_MS, true);
             }
         } else {
             visualizer.setStyle(parseStyle(style));
@@ -142,22 +163,100 @@ public class ScreensaverActivity extends AppCompatActivity {
 
     /** @return the MilkDrop look, or null if this device cannot run it (the simple looks are used instead) */
     @Nullable
-    private MilkDropVisualizer createMilkDrop() {
+    private MilkDropVisualizer createMilkDrop(String mood) {
         if (!MilkDropVisualizer.isSupported(this)) {
             Log.w(TAG, "MilkDrop needs an ARM device with OpenGL ES 3; using the built-in looks");
             return null;
         }
         try {
-            return new MilkDropVisualizer(this);
+            return new MilkDropVisualizer(this, mood);
         } catch (LinkageError | RuntimeException e) {
             Log.e(TAG, "MilkDrop could not start; using the built-in looks", e);
             return null;
         }
     }
 
-    private void hideHint() {
-        hint.animate().alpha(0f).setDuration(600)
-                .withEndAction(() -> hint.setVisibility(View.GONE)).start();
+    /**
+     * Left and right while MilkDrop is showing: a short press steps to the previous or next
+     * preset of the mood in use, holding the key down moves to the previous or next mood.
+     */
+    private void onMilkDropKey(KeyEvent event) {
+        final int key = event.getKeyCode();
+        final boolean right = key == KeyEvent.KEYCODE_DPAD_RIGHT;
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() == 0) {
+                heldKey = key;
+                heldKeyChangedMood = false;
+            } else if (key == heldKey && (!heldKeyChangedMood
+                    || event.getEventTime() - heldKeyMoodChangeTime >= MOOD_REPEAT_MS)) {
+                // The key is repeating, so it is being held.
+                heldKeyChangedMood = true;
+                heldKeyMoodChangeTime = event.getEventTime();
+                changeMilkDropMood(right);
+            }
+        } else if (event.getAction() == KeyEvent.ACTION_UP && key == heldKey) {
+            // Only a press that started here, and that was not a hold, changes the preset.
+            heldKey = KeyEvent.KEYCODE_UNKNOWN;
+            if (!heldKeyChangedMood) {
+                if (right) {
+                    milkDrop.nextPreset();
+                } else {
+                    milkDrop.previousPreset();
+                }
+            }
+        }
+    }
+
+    private void changeMilkDropMood(boolean forward) {
+        milkDropMood = forward
+                ? MilkDropMoods.next(milkDropMood) : MilkDropMoods.previous(milkDropMood);
+        // Remembered, so the next time the screensaver opens it is still this mood.
+        PreferenceManager.getDefaultSharedPreferences(this).edit()
+                .putString(PREF_MILKDROP_MOOD, milkDropMood).apply();
+        milkDrop.setMood(milkDropMood);
+        showMoodStrip(MOOD_STRIP_MS, false);
+    }
+
+    /**
+     * Shows "All presets · Chill · Normal · Intense" with the mood in use picked out.
+     *
+     * @param withHint add a line saying what left and right do
+     */
+    private void showMoodStrip(long durationMs, boolean withHint) {
+        // Same order as MilkDropMoods steps through them.
+        final int[] labels = {
+                R.string.screensaver_mood_all, R.string.screensaver_mood_chill,
+                R.string.screensaver_mood_normal, R.string.screensaver_mood_intense};
+        final int current = MilkDropMoods.indexOf(milkDropMood);
+        final SpannableStringBuilder text = new SpannableStringBuilder();
+        for (int i = 0; i < labels.length; i++) {
+            if (i > 0) {
+                text.append("    ·    ");
+            }
+            final int start = text.length();
+            text.append(getString(labels[i]));
+            if (i == current) {
+                text.setSpan(new ForegroundColorSpan(MOOD_STRIP_CURRENT), start, text.length(),
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text.setSpan(new StyleSpan(Typeface.BOLD), start, text.length(),
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        if (withHint) {
+            text.append("\n").append(getString(R.string.screensaver_milkdrop_hint));
+        }
+        moodStrip.setText(text);
+
+        handler.removeCallbacks(hideMoodStrip);
+        moodStrip.animate().cancel();
+        moodStrip.setAlpha(1f);
+        moodStrip.setVisibility(View.VISIBLE);
+        handler.postDelayed(hideMoodStrip, durationMs);
+    }
+
+    private void hideMoodStrip() {
+        moodStrip.animate().alpha(0f).setDuration(600)
+                .withEndAction(() -> moodStrip.setVisibility(View.GONE)).start();
     }
 
     @Nullable
@@ -205,7 +304,7 @@ public class ScreensaverActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        handler.removeCallbacks(hideHint);
+        handler.removeCallbacks(hideMoodStrip);
         if (milkDrop != null) {
             milkDrop.close();
         }
@@ -278,14 +377,7 @@ public class ScreensaverActivity extends AppCompatActivity {
                 if (milkDrop == null) {
                     return closeOnKey(event);
                 }
-                // With MilkDrop showing, left and right step through its presets.
-                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                    if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                        milkDrop.nextPreset();
-                    } else {
-                        milkDrop.previousPreset();
-                    }
-                }
+                onMilkDropKey(event);
                 return true;
             default:
                 return closeOnKey(event);

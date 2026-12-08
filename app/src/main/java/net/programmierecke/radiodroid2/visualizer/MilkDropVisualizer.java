@@ -77,14 +77,17 @@ public final class MilkDropVisualizer {
     }
 
     /**
+     * @param mood which presets to play, one of the {@link MilkDropMoods}
      * @throws LinkageError     if the native engine cannot be loaded on this device
      * @throws RuntimeException if the engine cannot be set up
      */
-    public MilkDropVisualizer(Context context) {
+    public MilkDropVisualizer(Context context, String mood) {
         final DeviceProfile profile = DeviceProfile.detect(context);
         display = DisplayInfo.detect(context);
         transitionSeconds = profile.defaultTransitionSeconds();
         startEngine(context.getApplicationContext(), profile);
+        // The engine outlives this screen, so say again each time which presets to play.
+        ProjectMJNI.setMusicCategory(MilkDropMoods.valid(mood));
 
         view = new nl.neerdael.projectm.core.VisualizerView(context);
 
@@ -151,7 +154,6 @@ public final class MilkDropVisualizer {
         final int[] mesh = DeviceProfile.MESH_SIZES[meshLevel];
         ProjectMJNI.setMeshSize(mesh[0], mesh[1]);
         ProjectMJNI.setAutoChange(true);
-        ProjectMJNI.setMusicCategory("all");
         ProjectMJNI.setBeatCuts(false);
         ProjectMJNI.setPresetDuration(PRESET_SECONDS);
         // Presets that stay black on this GPU are remembered and not shown again.
@@ -220,7 +222,16 @@ public final class MilkDropVisualizer {
         view.queueEvent(renderer::release);
     }
 
-    /** Jump straight to the next preset. */
+    /**
+     * Keeps the engine to one mood's presets ("chill", "normal", "intense") or lets it use all of
+     * them. If the preset on screen does not belong to the new mood the engine replaces it at
+     * once; otherwise it stays until the next change.
+     */
+    public void setMood(String mood) {
+        ProjectMJNI.setMusicCategory(MilkDropMoods.valid(mood));
+    }
+
+    /** Jump straight to the next preset of the mood in use. */
     public void nextPreset() {
         ProjectMJNI.nextPreset(true);
     }
